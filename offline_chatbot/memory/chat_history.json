@@ -1,1 +1,10 @@
-[]
+[
+  {
+    "role": "user",
+    "content": "hello"
+  },
+  {
+    "role": "assistant",
+    "content": "Hello Rahul! How can I assist you today? Is there something you'd like to know or a task you'd like help with?"
+  }
+]

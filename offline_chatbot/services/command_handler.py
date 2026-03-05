@@ -75,6 +75,7 @@ class CommandHandler:
             rows = self.memory.all_facts()
             return CommandResult(True, "\n".join([f"{k} = {v}" for k, v in rows]) if rows else "No facts stored.")
         if cmd == "/exit":
-            return CommandResult(True, "Goodbye!", exit_chat=True)
+            self.memory.save_history()
+            return CommandResult(True, "Goodbye! History saved.", exit_chat=True)
 
         return CommandResult(True, "Unknown command. Use /help.")

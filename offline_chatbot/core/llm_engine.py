@@ -5,7 +5,7 @@ from typing import AsyncGenerator, Generator
 from urllib.parse import urlparse
 
 import httpx
-from httpx import HTTPStatusError
+from httpx import HTTPStatusError, Timeout
 
 
 @dataclass
@@ -49,6 +49,10 @@ class LLMEngine:
         except Exception:
             return False
 
+    def _stream_timeout(self) -> Timeout:
+        # Keep read timeout open for local model warm-up and long generations.
+        return Timeout(connect=10.0, read=None, write=60.0, pool=60.0)
+
     def stream_generate(self, prompt: str, system_prompt: str) -> Generator[str, None, None]:
         self._validate_local_url()
         url = f"{self.base_url}/api/generate"
@@ -60,7 +64,7 @@ class LLMEngine:
             "stream": True,
         }
 
-        with httpx.Client(timeout=self.timeout_seconds) as client:
+        with httpx.Client(timeout=self._stream_timeout()) as client:
             try:
                 with client.stream("POST", url, json=payload) as response:
                     response.raise_for_status()
@@ -91,7 +95,7 @@ class LLMEngine:
             "stream": True,
         }
 
-        async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
+        async with httpx.AsyncClient(timeout=self._stream_timeout()) as client:
             try:
                 async with client.stream("POST", url, json=payload) as response:
                     response.raise_for_status()

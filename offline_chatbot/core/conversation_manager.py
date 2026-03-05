@@ -12,7 +12,8 @@ class ConversationManager:
 
     def build_prompt(self, user_input: str) -> str:
         history = self.memory.get_recent(self.max_context_messages)
-        return self.prompts.build(history=history, user_input=user_input)
+        facts = self.memory.all_facts()
+        return self.prompts.build(history=history, user_input=user_input, facts=facts)
 
     def add_turn(self, user_input: str, assistant_output: str) -> None:
         self.memory.append_message("user", user_input)

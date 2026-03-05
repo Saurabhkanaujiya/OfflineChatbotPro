@@ -17,7 +17,8 @@ class CLIInterface:
             try:
                 user_input = self.console.input("[bold cyan]User[/bold cyan]: ").strip()
             except EOFError:
-                self.console.print("\n[yellow]Input closed. Exiting.[/yellow]")
+                self.service.commands.memory.save_history()
+                self.console.print("\n[yellow]Input closed. Exiting (history saved).[/yellow]")
                 break
             if not user_input:
                 continue
