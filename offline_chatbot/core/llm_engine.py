@@ -5,6 +5,7 @@ from typing import AsyncGenerator, Generator
 from urllib.parse import urlparse
 
 import httpx
+from httpx import HTTPStatusError
 
 
 @dataclass
@@ -35,17 +36,24 @@ class LLMEngine:
         }
 
         with httpx.Client(timeout=self.timeout_seconds) as client:
-            with client.stream("POST", url, json=payload) as response:
-                response.raise_for_status()
-                for line in response.iter_lines():
-                    if not line:
-                        continue
-                    obj = json.loads(line)
-                    token = obj.get("response", "")
-                    if token:
-                        yield token
-                    if obj.get("done"):
-                        break
+            try:
+                with client.stream("POST", url, json=payload) as response:
+                    response.raise_for_status()
+                    for line in response.iter_lines():
+                        if not line:
+                            continue
+                        obj = json.loads(line)
+                        token = obj.get("response", "")
+                        if token:
+                            yield token
+                        if obj.get("done"):
+                            break
+            except HTTPStatusError as exc:
+                if exc.response.status_code == 404:
+                    raise RuntimeError(
+                        f"Model '{self.model}' not found in Ollama. Pull it first: ollama pull {self.model}"
+                    ) from exc
+                raise
 
     async def astream_generate(self, prompt: str, system_prompt: str) -> AsyncGenerator[str, None]:
         self._validate_local_url()
@@ -59,17 +67,24 @@ class LLMEngine:
         }
 
         async with httpx.AsyncClient(timeout=self.timeout_seconds) as client:
-            async with client.stream("POST", url, json=payload) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if not line:
-                        continue
-                    obj = json.loads(line)
-                    token = obj.get("response", "")
-                    if token:
-                        yield token
-                    if obj.get("done"):
-                        break
+            try:
+                async with client.stream("POST", url, json=payload) as response:
+                    response.raise_for_status()
+                    async for line in response.aiter_lines():
+                        if not line:
+                            continue
+                        obj = json.loads(line)
+                        token = obj.get("response", "")
+                        if token:
+                            yield token
+                        if obj.get("done"):
+                            break
+            except HTTPStatusError as exc:
+                if exc.response.status_code == 404:
+                    raise RuntimeError(
+                        f"Model '{self.model}' not found in Ollama. Pull it first: ollama pull {self.model}"
+                    ) from exc
+                raise
 
     def generate_full(self, prompt: str, system_prompt: str) -> str:
         return "".join(self.stream_generate(prompt=prompt, system_prompt=system_prompt))

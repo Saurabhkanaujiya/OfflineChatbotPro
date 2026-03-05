@@ -9,7 +9,7 @@ class Settings(BaseSettings):
 
     app_name: str = "OfflineChatbot"
     ollama_base_url: str = "http://127.0.0.1:11434"
-    default_model: str = "llama3"
+    default_model: str = "llama2:latest"
     temperature: float = Field(default=0.3, ge=0.0, le=2.0)
     request_timeout_seconds: int = 120
 

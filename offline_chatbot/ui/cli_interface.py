@@ -14,7 +14,11 @@ class CLIInterface:
         self.console.print("[bold green]Offline Chatbot[/bold green] started. Type /help for commands.")
 
         while True:
-            user_input = self.console.input("[bold cyan]User[/bold cyan]: ").strip()
+            try:
+                user_input = self.console.input("[bold cyan]User[/bold cyan]: ").strip()
+            except EOFError:
+                self.console.print("\n[yellow]Input closed. Exiting.[/yellow]")
+                break
             if not user_input:
                 continue
 

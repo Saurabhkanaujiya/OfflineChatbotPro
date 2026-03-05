@@ -32,7 +32,10 @@ def build_service() -> ChatbotService:
 
 def main() -> None:
     service = build_service()
-    mode = input("Select mode (cli/gui) [cli]: ").strip().lower() or "cli"
+    try:
+        mode = input("Select mode (cli/gui) [cli]: ").strip().lower() or "cli"
+    except EOFError:
+        mode = "cli"
 
     if mode == "gui":
         DesktopGUI(service).run()
