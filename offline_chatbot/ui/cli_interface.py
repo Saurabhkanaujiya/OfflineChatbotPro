@@ -12,6 +12,7 @@ class CLIInterface:
 
     def run(self) -> None:
         self.console.print("[bold green]Offline Chatbot[/bold green] started. Type /help for commands.")
+        self.console.print(f"[dim]{self.service.runtime_summary()}[/dim]")
 
         while True:
             try:

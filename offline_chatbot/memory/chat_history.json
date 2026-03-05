@@ -6,5 +6,13 @@
   {
     "role": "assistant",
     "content": "Hello Rahul! How can I assist you today? Is there something you'd like to know or a task you'd like help with?"
+  },
+  {
+    "role": "user",
+    "content": "Give me 3 tips to focus while coding"
+  },
+  {
+    "role": "assistant",
+    "content": "Of course, here are three tips to help you focus while coding:\n\n1. Create a conducive work environment: Ensure your workspace is comfortable and free from distractions. Consider using noise-cancelling headphones or playing calming music to help you concentrate.\n2. Break tasks into smaller chunks: Divide complex coding tasks into smaller, manageable parts to avoid feeling overwhelmed. This will help you stay focused and maintain your productivity.\n3. Take regular breaks: Coding can be mentally taxing, so it's essential to take short breaks every hour or two to recharge and refocus. Use these breaks to do something enjoyable or relaxing to avoid burnout.\n\nDo you have any other questions or tasks I can help you with?"
   }
 ]

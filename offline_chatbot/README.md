@@ -70,6 +70,11 @@ Choose `cli` or `gui` mode.
 - `/model <name>`
 - `/models`
 - `/ollama-status`
+- `/style concise|balanced|detailed`
+- `/temperature <0.0-2.0>`
+- `/context <2-50>`
+- `/cache` or `/cache clear`
+- `/stats`
 - `/remember key=value`
 - `/recall <key>`
 - `/facts`

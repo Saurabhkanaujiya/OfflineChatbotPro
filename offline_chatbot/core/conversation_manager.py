@@ -10,6 +10,9 @@ class ConversationManager:
     prompts: PromptManager
     max_context_messages: int
 
+    def set_max_context_messages(self, value: int) -> None:
+        self.max_context_messages = max(2, min(50, value))
+
     def build_prompt(self, user_input: str) -> str:
         history = self.memory.get_recent(self.max_context_messages)
         facts = self.memory.all_facts()
