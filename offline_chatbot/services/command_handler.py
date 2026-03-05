@@ -26,7 +26,11 @@ class CommandHandler:
         arg = parts[1] if len(parts) > 1 else ""
 
         if cmd == "/help":
-            return CommandResult(True, "/help /clear /history /save /load /model <name> /remember <k>=<v> /recall <k> /facts /exit")
+            return CommandResult(
+                True,
+                "/help /clear /history /save /load /model <name> /models /ollama-status "
+                "/remember <k>=<v> /recall <k> /facts /exit",
+            )
         if cmd == "/clear":
             self.memory.clear_session()
             return CommandResult(True, "Session memory cleared.")
@@ -42,8 +46,20 @@ class CommandHandler:
         if cmd == "/model":
             if not arg:
                 return CommandResult(True, f"Current model: {self.llm.model}")
+            if not self.llm.model_exists(arg):
+                return CommandResult(True, f"Model not found locally: {arg}. Use /models to list available models.")
             self.llm.set_model(arg)
             return CommandResult(True, f"Model set to: {self.llm.model}")
+        if cmd == "/models":
+            try:
+                models = self.llm.list_models()
+                return CommandResult(True, "\n".join(models) if models else "No local models found.")
+            except Exception as exc:
+                return CommandResult(True, f"Could not fetch model list: {exc}")
+        if cmd == "/ollama-status":
+            ok, message = self.llm.health_check()
+            prefix = "OK" if ok else "ERROR"
+            return CommandResult(True, f"[{prefix}] {message}")
         if cmd == "/remember":
             if "=" not in arg:
                 return CommandResult(True, "Usage: /remember key=value")

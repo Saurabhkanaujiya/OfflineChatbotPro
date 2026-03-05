@@ -32,6 +32,21 @@ def build_service() -> ChatbotService:
 
 def main() -> None:
     service = build_service()
+
+    ok, status = service.llm.health_check()
+    print(status)
+    if not ok:
+        print("Tip: Start Ollama first (ollama serve), then run again.")
+
+    try:
+        models = service.llm.list_models()
+        if models and service.llm.model not in models:
+            fallback = models[0]
+            service.llm.set_model(fallback)
+            print(f"Default model not found. Auto-switched to available model: {fallback}")
+    except Exception:
+        pass
+
     try:
         mode = input("Select mode (cli/gui) [cli]: ").strip().lower() or "cli"
     except EOFError:

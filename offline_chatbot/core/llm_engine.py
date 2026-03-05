@@ -24,6 +24,31 @@ class LLMEngine:
     def set_model(self, model: str) -> None:
         self.model = model.strip()
 
+    def health_check(self) -> tuple[bool, str]:
+        self._validate_local_url()
+        try:
+            with httpx.Client(timeout=10) as client:
+                res = client.get(f"{self.base_url}/api/version")
+                res.raise_for_status()
+                version = res.json().get("version", "unknown")
+                return True, f"Ollama online (version: {version})"
+        except Exception as exc:
+            return False, f"Ollama offline/unreachable: {exc}"
+
+    def list_models(self) -> list[str]:
+        self._validate_local_url()
+        with httpx.Client(timeout=10) as client:
+            res = client.get(f"{self.base_url}/api/tags")
+            res.raise_for_status()
+            models = res.json().get("models", [])
+            return [m.get("name", "") for m in models if m.get("name")]
+
+    def model_exists(self, model_name: str) -> bool:
+        try:
+            return model_name in self.list_models()
+        except Exception:
+            return False
+
     def stream_generate(self, prompt: str, system_prompt: str) -> Generator[str, None, None]:
         self._validate_local_url()
         url = f"{self.base_url}/api/generate"

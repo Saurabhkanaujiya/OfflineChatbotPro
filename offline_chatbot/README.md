@@ -68,6 +68,8 @@ Choose `cli` or `gui` mode.
 - `/save`
 - `/load`
 - `/model <name>`
+- `/models`
+- `/ollama-status`
 - `/remember key=value`
 - `/recall <key>`
 - `/facts`
