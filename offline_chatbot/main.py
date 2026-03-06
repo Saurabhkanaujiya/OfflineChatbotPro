@@ -25,6 +25,7 @@ def build_service() -> ChatbotService:
         model=settings.default_model,
         temperature=settings.temperature,
         timeout_seconds=settings.request_timeout_seconds,
+        max_tokens=settings.max_tokens,
     )
     commands = CommandHandler(memory=memory, llm=llm)
     return ChatbotService(conversation=conv, llm=llm, commands=commands)

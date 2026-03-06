@@ -14,6 +14,7 @@ class LLMEngine:
     model: str
     temperature: float
     timeout_seconds: int
+    max_tokens: int = 256
 
     def _validate_local_url(self) -> None:
         parsed = urlparse(self.base_url)
@@ -60,8 +61,11 @@ class LLMEngine:
             "model": self.model,
             "prompt": prompt,
             "system": system_prompt,
-            "temperature": self.temperature,
             "stream": True,
+            "options": {
+                "temperature": self.temperature,
+                "num_predict": self.max_tokens,
+            },
         }
 
         with httpx.Client(timeout=self._stream_timeout()) as client:
@@ -91,8 +95,11 @@ class LLMEngine:
             "model": self.model,
             "prompt": prompt,
             "system": system_prompt,
-            "temperature": self.temperature,
             "stream": True,
+            "options": {
+                "temperature": self.temperature,
+                "num_predict": self.max_tokens,
+            },
         }
 
         async with httpx.AsyncClient(timeout=self._stream_timeout()) as client:

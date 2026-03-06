@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     default_model: str = "llama2:latest"
     temperature: float = Field(default=0.2, ge=0.0, le=2.0)
     request_timeout_seconds: int = 120
+    max_tokens: int = 256
 
     max_context_messages: int = 14
     memory_file: Path = Path("memory/chat_history.json")

@@ -25,7 +25,7 @@ class ChatbotService:
 
     def runtime_summary(self) -> str:
         return (
-            f"model={self.llm.model} temp={self.llm.temperature:.2f} "
+            f"model={self.llm.model} temp={self.llm.temperature:.2f} max_tokens={self.llm.max_tokens} "
             f"style={self.conversation.prompts.response_style} ctx={self.conversation.max_context_messages}"
         )
 
@@ -86,6 +86,19 @@ class ChatbotService:
             self._cache.clear()
             return CommandResult(True, f"Temperature set to: {t:.2f}")
 
+        if cmd == "/max-tokens":
+            if not arg:
+                return CommandResult(True, f"Current max tokens: {self.llm.max_tokens}")
+            try:
+                n = int(arg)
+            except ValueError:
+                return CommandResult(True, "Usage: /max-tokens <64-2048>")
+            if n < 64 or n > 2048:
+                return CommandResult(True, "max-tokens must be between 64 and 2048")
+            self.llm.max_tokens = n
+            self._cache.clear()
+            return CommandResult(True, f"Max tokens set to: {n}")
+
         if cmd == "/context":
             if not arg:
                 return CommandResult(True, f"Current context window: {self.conversation.max_context_messages}")
@@ -130,6 +143,7 @@ class ChatbotService:
                 profiles[name] = {
                     "model": self.llm.model,
                     "temperature": self.llm.temperature,
+                    "max_tokens": self.llm.max_tokens,
                     "style": self.conversation.prompts.response_style,
                     "context": self.conversation.max_context_messages,
                 }
@@ -148,6 +162,8 @@ class ChatbotService:
                     self.llm.set_model(model)
                 temp = float(cfg.get("temperature", self.llm.temperature))
                 self.llm.temperature = max(0.0, min(2.0, temp))
+                max_tokens = int(cfg.get("max_tokens", self.llm.max_tokens))
+                self.llm.max_tokens = max(64, min(2048, max_tokens))
                 style = str(cfg.get("style", self.conversation.prompts.response_style))
                 self.conversation.prompts.set_style(style)
                 ctx = int(cfg.get("context", self.conversation.max_context_messages))

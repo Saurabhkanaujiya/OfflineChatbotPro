@@ -281,6 +281,10 @@ class DesktopGUI:
         add_row(model_tab, "Temperature (0.0 - 2.0)", 2)
         temp_var = tk.StringVar(value=str(cfg.get("temperature", self.service.llm.temperature)))
         tk.Entry(model_tab, textvariable=temp_var, width=45).grid(row=2, column=1, sticky="ew", padx=8)
+
+        add_row(model_tab, "Max Tokens (64 - 2048)", 3)
+        max_tokens_var = tk.StringVar(value=str(cfg.get("max_tokens", self.service.llm.max_tokens)))
+        tk.Entry(model_tab, textvariable=max_tokens_var, width=45).grid(row=3, column=1, sticky="ew", padx=8)
         model_tab.grid_columnconfigure(1, weight=1)
 
         # Memory

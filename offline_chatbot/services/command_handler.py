@@ -29,7 +29,7 @@ class CommandHandler:
             return CommandResult(
                 True,
                 "/help /clear /history /save /load /model <name> /models /ollama-status "
-                "/style <mode> /temperature <n> /context <n> /cache [clear] /stats "
+                "/style <mode> /temperature <n> /max-tokens <n> /context <n> /cache [clear] /stats "
                 "/profile save|load|list <name> /remember <k>=<v> /recall <k> /facts /exit",
             )
         if cmd == "/clear":
