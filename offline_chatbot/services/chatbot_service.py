@@ -29,6 +29,13 @@ class ChatbotService:
             f"style={self.conversation.prompts.response_style} ctx={self.conversation.max_context_messages}"
         )
 
+    def clear_cache(self) -> None:
+        self._cache.clear()
+
+    def new_chat(self) -> None:
+        self.conversation.memory.clear_session()
+        self._cache.clear()
+
     def _avg_ms(self) -> float:
         count = max(1, self._stats["responses"])
         return self._perf["total_ms"] / count

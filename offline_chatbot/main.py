@@ -40,10 +40,21 @@ def main() -> None:
 
     try:
         models = service.llm.list_models()
-        if models and service.llm.model not in models:
-            fallback = models[0]
-            service.llm.set_model(fallback)
-            print(f"Default model not found. Auto-switched to available model: {fallback}")
+        preferred_order = ["phi3:latest", "phi", "mistral", "llama3", "llama2:latest"]
+
+        if models:
+            if service.llm.model not in models:
+                fallback = models[0]
+                service.llm.set_model(fallback)
+                print(f"Default model not found. Auto-switched to available model: {fallback}")
+
+            # Prefer faster local models automatically when available.
+            for pref in preferred_order:
+                if pref in models:
+                    if service.llm.model != pref:
+                        service.llm.set_model(pref)
+                        print(f"Performance mode: using faster available model -> {pref}")
+                    break
     except Exception:
         pass
 

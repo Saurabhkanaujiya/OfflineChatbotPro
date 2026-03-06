@@ -61,6 +61,8 @@ python main.py
 ```
 Choose `cli` or `gui` mode.
 
+Startup now auto-prefers faster local models when available (`phi3`/`phi`/`mistral` > `llama3` > `llama2`).
+
 ## 4) Commands
 - `/help`
 - `/clear`
@@ -92,7 +94,9 @@ Choose `cli` or `gui` mode.
 - Offline long-term fact memory (SQLite)
 - Context truncation (`max_context_messages`)
 - Basic response caching
-- Threaded streaming in GUI worker thread
+- Professional GUI with toolbar buttons (New Chat, Refresh, History, Save, Load, Models, Clear Cache)
+- Real-time streaming display in GUI (token-by-token rendering)
+- Threaded generation worker for responsive UI
 - Logging for user/assistant/errors (`memory/chatbot.log`)
 - Offline safety: Ollama URL restricted to localhost/127.0.0.1
 
