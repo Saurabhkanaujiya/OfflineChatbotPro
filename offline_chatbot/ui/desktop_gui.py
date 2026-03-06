@@ -226,59 +226,105 @@ class DesktopGUI:
 
         win = tk.Toplevel(self.root)
         win.title("Settings")
-        win.geometry("540x460")
+        win.geometry("720x560")
         win.configure(bg="#111827")
         win.grab_set()
+
+        notebook = ttk.Notebook(win)
+        notebook.pack(fill="both", expand=True, padx=10, pady=10)
+
+        general_tab = tk.Frame(notebook, bg="#111827")
+        model_tab = tk.Frame(notebook, bg="#111827")
+        memory_tab = tk.Frame(notebook, bg="#111827")
+        security_tab = tk.Frame(notebook, bg="#111827")
+        advanced_tab = tk.Frame(notebook, bg="#111827")
+
+        notebook.add(general_tab, text="General")
+        notebook.add(model_tab, text="Model")
+        notebook.add(memory_tab, text="Memory")
+        notebook.add(security_tab, text="Security")
+        notebook.add(advanced_tab, text="Advanced")
 
         def add_row(parent, label: str, row: int):
             tk.Label(parent, text=label, bg="#111827", fg="#d1d5db", font=("Segoe UI", 10)).grid(
                 row=row, column=0, sticky="w", padx=14, pady=8
             )
 
-        frm = tk.Frame(win, bg="#111827")
-        frm.pack(fill="both", expand=True, padx=8, pady=8)
+        # General
+        add_row(general_tab, "Response Style", 0)
+        style_var = tk.StringVar(value=str(cfg.get("style", self.service.conversation.prompts.response_style)))
+        ttk.Combobox(general_tab, textvariable=style_var, values=["concise", "balanced", "detailed"], width=42, state="readonly").grid(
+            row=0, column=1, sticky="ew", padx=8
+        )
 
-        add_row(frm, "Ollama Base URL", 0)
+        add_row(general_tab, "System Prompt", 1)
+        prompt_box = tk.Text(general_tab, height=12, width=55)
+        prompt_box.grid(row=1, column=1, sticky="nsew", padx=8)
+        prompt_box.insert("1.0", str(cfg.get("system_prompt", self.service.conversation.prompts.system_prompt)))
+        general_tab.grid_columnconfigure(1, weight=1)
+        general_tab.grid_rowconfigure(1, weight=1)
+
+        # Model
+        add_row(model_tab, "Ollama Base URL", 0)
         base_url_var = tk.StringVar(value=str(cfg.get("ollama_base_url", self.service.llm.base_url)))
-        tk.Entry(frm, textvariable=base_url_var, width=40).grid(row=0, column=1, sticky="ew", padx=8)
+        tk.Entry(model_tab, textvariable=base_url_var, width=45).grid(row=0, column=1, sticky="ew", padx=8)
 
-        add_row(frm, "Model", 1)
+        add_row(model_tab, "Model", 1)
         model_var = tk.StringVar(value=str(cfg.get("model", self.service.llm.model)))
-        model_entry = ttk.Combobox(frm, textvariable=model_var, width=38)
+        model_entry = ttk.Combobox(model_tab, textvariable=model_var, width=43)
         model_entry.grid(row=1, column=1, sticky="ew", padx=8)
         try:
             model_entry["values"] = self.service.llm.list_models()
         except Exception:
             pass
 
-        add_row(frm, "Temperature (0.0 - 2.0)", 2)
+        add_row(model_tab, "Temperature (0.0 - 2.0)", 2)
         temp_var = tk.StringVar(value=str(cfg.get("temperature", self.service.llm.temperature)))
-        tk.Entry(frm, textvariable=temp_var, width=40).grid(row=2, column=1, sticky="ew", padx=8)
+        tk.Entry(model_tab, textvariable=temp_var, width=45).grid(row=2, column=1, sticky="ew", padx=8)
+        model_tab.grid_columnconfigure(1, weight=1)
 
-        add_row(frm, "Context Window (2 - 50)", 3)
+        # Memory
+        add_row(memory_tab, "Context Window (2 - 50)", 0)
         ctx_var = tk.StringVar(value=str(cfg.get("context", self.service.conversation.max_context_messages)))
-        tk.Entry(frm, textvariable=ctx_var, width=40).grid(row=3, column=1, sticky="ew", padx=8)
+        tk.Entry(memory_tab, textvariable=ctx_var, width=45).grid(row=0, column=1, sticky="ew", padx=8)
 
-        add_row(frm, "Response Style", 4)
-        style_var = tk.StringVar(value=str(cfg.get("style", self.service.conversation.prompts.response_style)))
-        ttk.Combobox(frm, textvariable=style_var, values=["concise", "balanced", "detailed"], width=38, state="readonly").grid(
-            row=4, column=1, sticky="ew", padx=8
+        add_row(memory_tab, "Session Store Folder", 1)
+        tk.Label(memory_tab, text=str(self.sessions_dir), bg="#111827", fg="#9ca3af").grid(row=1, column=1, sticky="w", padx=8)
+
+        add_row(memory_tab, "Main History File", 2)
+        tk.Label(memory_tab, text=str(self.service.commands.memory.history_file), bg="#111827", fg="#9ca3af").grid(
+            row=2, column=1, sticky="w", padx=8
         )
+        memory_tab.grid_columnconfigure(1, weight=1)
 
-        add_row(frm, "API Key (optional)", 5)
+        # Security
+        add_row(security_tab, "API Key (optional)", 0)
         api_var = tk.StringVar(value=str(cfg.get("api_key", "")))
-        tk.Entry(frm, textvariable=api_var, width=40, show="*").grid(row=5, column=1, sticky="ew", padx=8)
+        tk.Entry(security_tab, textvariable=api_var, width=45, show="*").grid(row=0, column=1, sticky="ew", padx=8)
 
-        add_row(frm, "System Prompt", 6)
-        prompt_box = tk.Text(frm, height=8, width=40)
-        prompt_box.grid(row=6, column=1, sticky="nsew", padx=8)
-        prompt_box.insert("1.0", str(cfg.get("system_prompt", self.service.conversation.prompts.system_prompt)))
+        add_row(security_tab, "Note", 1)
+        tk.Label(
+            security_tab,
+            text="API key is saved locally in memory/gui_settings.json",
+            bg="#111827",
+            fg="#9ca3af",
+        ).grid(row=1, column=1, sticky="w", padx=8)
+        security_tab.grid_columnconfigure(1, weight=1)
 
-        frm.grid_columnconfigure(1, weight=1)
-        frm.grid_rowconfigure(6, weight=1)
+        # Advanced
+        add_row(advanced_tab, "Runtime Summary", 0)
+        runtime_label = tk.Label(advanced_tab, text=self.service.runtime_summary(), bg="#111827", fg="#93c5fd")
+        runtime_label.grid(row=0, column=1, sticky="w", padx=8)
+
+        add_row(advanced_tab, "Actions", 1)
+        action_bar = tk.Frame(advanced_tab, bg="#111827")
+        action_bar.grid(row=1, column=1, sticky="w", padx=8)
+        ttk.Button(action_bar, text="Clear Cache", command=self.clear_cache).pack(side="left", padx=(0, 6))
+        ttk.Button(action_bar, text="Refresh Status", command=self.refresh_status).pack(side="left")
+        advanced_tab.grid_columnconfigure(1, weight=1)
 
         button_bar = tk.Frame(win, bg="#111827")
-        button_bar.pack(fill="x", padx=12, pady=10)
+        button_bar.pack(fill="x", padx=12, pady=(0, 12))
 
         def save_apply() -> None:
             try:
