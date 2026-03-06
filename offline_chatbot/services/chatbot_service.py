@@ -1,5 +1,8 @@
+import json
 import logging
+import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Generator
 
 from core.conversation_manager import ConversationManager
@@ -15,14 +18,35 @@ class ChatbotService:
     conversation: ConversationManager
     llm: LLMEngine
     commands: CommandHandler
+    profile_store_path: Path = Path("memory/runtime_profiles.json")
     _cache: dict[str, str] = field(default_factory=dict)
-    _stats: dict[str, int] = field(default_factory=lambda: {"messages": 0, "errors": 0, "cache_hits": 0})
+    _stats: dict[str, int] = field(default_factory=lambda: {"messages": 0, "errors": 0, "cache_hits": 0, "responses": 0})
+    _perf: dict[str, float] = field(default_factory=lambda: {"last_ms": 0.0, "total_ms": 0.0})
 
     def runtime_summary(self) -> str:
         return (
             f"model={self.llm.model} temp={self.llm.temperature:.2f} "
             f"style={self.conversation.prompts.response_style} ctx={self.conversation.max_context_messages}"
         )
+
+    def _avg_ms(self) -> float:
+        count = max(1, self._stats["responses"])
+        return self._perf["total_ms"] / count
+
+    def _load_profiles(self) -> dict[str, dict[str, str | float | int]]:
+        self.profile_store_path.parent.mkdir(parents=True, exist_ok=True)
+        if not self.profile_store_path.exists():
+            self.profile_store_path.write_text("{}\n", encoding="utf-8")
+            return {}
+        try:
+            data = json.loads(self.profile_store_path.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def _save_profiles(self, profiles: dict[str, dict[str, str | float | int]]) -> None:
+        self.profile_store_path.parent.mkdir(parents=True, exist_ok=True)
+        self.profile_store_path.write_text(json.dumps(profiles, indent=2), encoding="utf-8")
 
     def _handle_runtime_command(self, user_input: str) -> CommandResult | None:
         text = user_input.strip()
@@ -75,9 +99,56 @@ class ChatbotService:
         if cmd == "/stats":
             return CommandResult(
                 True,
-                f"messages={self._stats['messages']} errors={self._stats['errors']} "
-                f"cache_hits={self._stats['cache_hits']} {self.runtime_summary()}",
+                f"messages={self._stats['messages']} responses={self._stats['responses']} "
+                f"errors={self._stats['errors']} cache_hits={self._stats['cache_hits']} "
+                f"last_ms={self._perf['last_ms']:.1f} avg_ms={self._avg_ms():.1f} {self.runtime_summary()}",
             )
+
+        if cmd == "/profile":
+            if not arg:
+                return CommandResult(True, "Usage: /profile save <name> | /profile load <name> | /profile list")
+
+            p = arg.split(maxsplit=1)
+            action = p[0].lower()
+            name = p[1].strip().lower() if len(p) > 1 else ""
+            profiles = self._load_profiles()
+
+            if action == "list":
+                names = sorted(profiles.keys())
+                return CommandResult(True, "\n".join(names) if names else "No saved profiles.")
+
+            if action == "save":
+                if not name:
+                    return CommandResult(True, "Usage: /profile save <name>")
+                profiles[name] = {
+                    "model": self.llm.model,
+                    "temperature": self.llm.temperature,
+                    "style": self.conversation.prompts.response_style,
+                    "context": self.conversation.max_context_messages,
+                }
+                self._save_profiles(profiles)
+                return CommandResult(True, f"Profile saved: {name}")
+
+            if action == "load":
+                if not name:
+                    return CommandResult(True, "Usage: /profile load <name>")
+                cfg = profiles.get(name)
+                if not cfg:
+                    return CommandResult(True, f"Profile not found: {name}")
+
+                model = str(cfg.get("model", self.llm.model))
+                if self.llm.model_exists(model):
+                    self.llm.set_model(model)
+                temp = float(cfg.get("temperature", self.llm.temperature))
+                self.llm.temperature = max(0.0, min(2.0, temp))
+                style = str(cfg.get("style", self.conversation.prompts.response_style))
+                self.conversation.prompts.set_style(style)
+                ctx = int(cfg.get("context", self.conversation.max_context_messages))
+                self.conversation.set_max_context_messages(ctx)
+                self._cache.clear()
+                return CommandResult(True, f"Profile loaded: {name} -> {self.runtime_summary()}")
+
+            return CommandResult(True, "Usage: /profile save <name> | /profile load <name> | /profile list")
 
         return None
 
@@ -100,6 +171,9 @@ class ChatbotService:
         if cache_key in self._cache:
             cached = self._cache[cache_key]
             self._stats["cache_hits"] += 1
+            self._stats["responses"] += 1
+            self._perf["last_ms"] = 1.0
+            self._perf["total_ms"] += 1.0
             logger.info("ASSISTANT (cache hit): %s", cached)
 
             def cached_stream() -> Generator[str, None, None]:
@@ -109,11 +183,16 @@ class ChatbotService:
 
         def stream() -> Generator[str, None, None]:
             chunks: list[str] = []
+            started = time.perf_counter()
             try:
                 for token in self.llm.stream_generate(prompt=prompt, system_prompt=self.conversation.prompts.system_prompt):
                     chunks.append(token)
                     yield token
                 full = "".join(chunks)
+                elapsed_ms = (time.perf_counter() - started) * 1000.0
+                self._stats["responses"] += 1
+                self._perf["last_ms"] = elapsed_ms
+                self._perf["total_ms"] += elapsed_ms
                 self._cache[cache_key] = full
                 self.conversation.add_turn(user_input=user_input, assistant_output=full)
                 logger.info("ASSISTANT: %s", full)

@@ -30,7 +30,7 @@ class CommandHandler:
                 True,
                 "/help /clear /history /save /load /model <name> /models /ollama-status "
                 "/style <mode> /temperature <n> /context <n> /cache [clear] /stats "
-                "/remember <k>=<v> /recall <k> /facts /exit",
+                "/profile save|load|list <name> /remember <k>=<v> /recall <k> /facts /exit",
             )
         if cmd == "/clear":
             self.memory.clear_session()

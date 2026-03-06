@@ -74,7 +74,10 @@ Choose `cli` or `gui` mode.
 - `/temperature <0.0-2.0>`
 - `/context <2-50>`
 - `/cache` or `/cache clear`
-- `/stats`
+- `/stats` (messages, errors, cache hits, latency)
+- `/profile save <name>`
+- `/profile load <name>`
+- `/profile list`
 - `/remember key=value`
 - `/recall <key>`
 - `/facts`

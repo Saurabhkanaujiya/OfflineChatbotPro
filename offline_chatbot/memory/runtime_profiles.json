@@ -1,0 +1,8 @@
+{
+  "fast": {
+    "model": "llama2:latest",
+    "temperature": 0.35,
+    "style": "concise",
+    "context": 12
+  }
+}
