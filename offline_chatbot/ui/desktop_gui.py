@@ -1,6 +1,7 @@
 import threading
 import tkinter as tk
-from tkinter import messagebox, ttk
+from pathlib import Path
+from tkinter import messagebox, simpledialog, ttk
 from tkinter.scrolledtext import ScrolledText
 
 from services.chatbot_service import ChatbotService
@@ -11,11 +12,14 @@ class DesktopGUI:
         self.service = service
         self.root = tk.Tk()
         self.root.title("Offline Chatbot Pro")
-        self.root.geometry("980x700")
-        self.root.minsize(860, 580)
+        self.root.geometry("1120x720")
+        self.root.minsize(980, 620)
         self.root.configure(bg="#0f172a")
 
         self.is_busy = False
+        self.stop_requested = False
+        self.sessions_dir = Path("memory/sessions")
+        self.sessions_dir.mkdir(parents=True, exist_ok=True)
 
         style = ttk.Style()
         try:
@@ -38,13 +42,51 @@ class DesktopGUI:
         ttk.Button(top, text="History", style="Top.TButton", command=self.show_history).pack(side="left", padx=6, pady=8)
         ttk.Button(top, text="Save", style="Top.TButton", command=self.save_history).pack(side="left", padx=6, pady=8)
         ttk.Button(top, text="Load", style="Top.TButton", command=self.load_history).pack(side="left", padx=6, pady=8)
-        ttk.Button(top, text="Models", style="Top.TButton", command=self.show_models).pack(side="left", padx=6, pady=8)
         ttk.Button(top, text="Clear Cache", style="Top.TButton", command=self.clear_cache).pack(side="left", padx=6, pady=8)
+
+        ttk.Button(top, text="Stop", style="Top.TButton", command=self.stop_generation).pack(side="left", padx=6, pady=8)
+
+        ttk.Label(top, text="Model:", style="Status.TLabel").pack(side="left", padx=(18, 4))
+        self.model_var = tk.StringVar(value=self.service.llm.model)
+        self.model_combo = ttk.Combobox(top, textvariable=self.model_var, state="readonly", width=22)
+        self.model_combo.pack(side="left", padx=(0, 6), pady=8)
+        self.model_combo.bind("<<ComboboxSelected>>", self.change_model)
+        ttk.Button(top, text="Reload Models", style="Top.TButton", command=self.reload_models).pack(side="left", padx=6, pady=8)
 
         ttk.Label(top, textvariable=self.runtime_var, style="Status.TLabel").pack(side="right", padx=12)
 
+        body = tk.PanedWindow(self.root, sashwidth=6, bg="#0f172a")
+        body.pack(fill="both", expand=True, padx=10, pady=(8, 6))
+
+        # Left sidebar: sessions
+        left = tk.Frame(body, bg="#111827", width=260)
+        body.add(left, minsize=220)
+
+        tk.Label(left, text="Sessions", bg="#111827", fg="#d1d5db", font=("Segoe UI", 11, "bold")).pack(anchor="w", padx=10, pady=(10, 6))
+
+        self.session_list = tk.Listbox(
+            left,
+            bg="#0b1220",
+            fg="#e5e7eb",
+            selectbackground="#374151",
+            relief="flat",
+            font=("Segoe UI", 10),
+            activestyle="none",
+        )
+        self.session_list.pack(fill="both", expand=True, padx=10, pady=(0, 8))
+
+        session_btns = tk.Frame(left, bg="#111827")
+        session_btns.pack(fill="x", padx=10, pady=(0, 10))
+        ttk.Button(session_btns, text="New Session", command=self.new_session).pack(side="left", padx=(0, 6))
+        ttk.Button(session_btns, text="Load Session", command=self.load_selected_session).pack(side="left", padx=(0, 6))
+        ttk.Button(session_btns, text="Save As", command=self.save_as_session).pack(side="left")
+
+        # Right: chat area
+        right = tk.Frame(body, bg="#0f172a")
+        body.add(right)
+
         self.chat = ScrolledText(
-            self.root,
+            right,
             state="disabled",
             wrap="word",
             bg="#0b1220",
@@ -54,7 +96,7 @@ class DesktopGUI:
             padx=12,
             pady=10,
         )
-        self.chat.pack(fill="both", expand=True, padx=10, pady=(8, 6))
+        self.chat.pack(fill="both", expand=True)
         self.chat.tag_config("user", foreground="#93c5fd")
         self.chat.tag_config("ai", foreground="#86efac")
         self.chat.tag_config("system", foreground="#fbbf24")
@@ -123,6 +165,7 @@ class DesktopGUI:
         ok, msg = self.service.llm.health_check()
         self.runtime_var.set(self.service.runtime_summary())
         self.status_var.set(msg)
+        self.reload_models()
         if not ok:
             messagebox.showwarning("Ollama Status", msg)
 
@@ -137,13 +180,13 @@ class DesktopGUI:
         self.runtime_var.set(self.service.runtime_summary())
 
     def show_history(self) -> None:
-        history = self.service.commands.memory.get_recent(80)
+        history = self.service.commands.memory.get_recent(120)
         if not history:
             messagebox.showinfo("History", "No history found.")
             return
         win = tk.Toplevel(self.root)
         win.title("Conversation History")
-        win.geometry("800x500")
+        win.geometry("840x520")
         box = ScrolledText(win, wrap="word", font=("Consolas", 10))
         box.pack(fill="both", expand=True)
         for item in history:
@@ -158,17 +201,83 @@ class DesktopGUI:
         self.service.commands.memory.load_history()
         self.status_var.set("History loaded")
 
-    def show_models(self) -> None:
-        try:
-            models = self.service.llm.list_models()
-            txt = "\n".join(models) if models else "No local models found."
-            messagebox.showinfo("Local Models", txt)
-        except Exception as exc:
-            messagebox.showerror("Models", str(exc))
-
     def clear_cache(self) -> None:
         self.service.clear_cache()
         self.status_var.set("Cache cleared")
+
+    def stop_generation(self) -> None:
+        if self.is_busy:
+            self.stop_requested = True
+            self.status_var.set("Stopping generation...")
+
+    def reload_models(self) -> None:
+        try:
+            models = self.service.llm.list_models()
+            self.model_combo["values"] = models
+            if self.service.llm.model in models:
+                self.model_var.set(self.service.llm.model)
+            elif models:
+                self.model_var.set(models[0])
+        except Exception as exc:
+            self.status_var.set(f"Model load error: {exc}")
+
+    def change_model(self, _event=None) -> None:
+        selected = self.model_var.get().strip()
+        if not selected:
+            return
+        if not self.service.llm.model_exists(selected):
+            messagebox.showwarning("Model", f"Model not available: {selected}")
+            return
+        self.service.llm.set_model(selected)
+        self.service.clear_cache()
+        self.runtime_var.set(self.service.runtime_summary())
+        self.status_var.set(f"Model changed to {selected}")
+
+    def _session_files(self) -> list[Path]:
+        return sorted(self.sessions_dir.glob("*.json"), key=lambda p: p.stat().st_mtime, reverse=True)
+
+    def reload_session_list(self) -> None:
+        self.session_list.delete(0, "end")
+        for p in self._session_files():
+            self.session_list.insert("end", p.name)
+
+    def new_session(self) -> None:
+        self.new_chat()
+        self.status_var.set("New session created")
+
+    def save_as_session(self) -> None:
+        name = simpledialog.askstring("Save Session", "Session name:", parent=self.root)
+        if not name:
+            return
+        safe = "".join(ch for ch in name if ch.isalnum() or ch in ("-", "_", " ")).strip().replace(" ", "_")
+        if not safe:
+            messagebox.showwarning("Save Session", "Invalid session name")
+            return
+        dest = self.sessions_dir / f"{safe}.json"
+        self.service.commands.memory.save_history()
+        src = self.service.commands.memory.history_file
+        dest.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+        self.reload_session_list()
+        self.status_var.set(f"Session saved: {dest.name}")
+
+    def load_selected_session(self) -> None:
+        sel = self.session_list.curselection()
+        if not sel:
+            messagebox.showinfo("Load Session", "Select a session from the list.")
+            return
+        filename = self.session_list.get(sel[0])
+        src = self.sessions_dir / filename
+        if not src.exists():
+            return
+        self.service.commands.memory.history_file.write_text(src.read_text(encoding="utf-8"), encoding="utf-8")
+        self.service.commands.memory.load_history()
+        self.chat.configure(state="normal")
+        self.chat.delete("1.0", "end")
+        self.chat.configure(state="disabled")
+        for item in self.service.commands.memory.get_recent(300):
+            tag = "user" if item["role"] == "user" else "ai"
+            self._append_line(f"{item['role'].capitalize()}: {item['content']}", tag)
+        self.status_var.set(f"Loaded session: {filename}")
 
     def send(self) -> None:
         if self.is_busy:
@@ -180,6 +289,7 @@ class DesktopGUI:
         self.entry.delete(0, "end")
         self._append_line(f"User: {user_input}", "user")
         self._set_busy(True)
+        self.stop_requested = False
 
         def worker() -> None:
             try:
@@ -191,6 +301,9 @@ class DesktopGUI:
                 self.root.after(0, self._append_ai_prefix)
                 assert stream is not None
                 for token in stream:
+                    if self.stop_requested:
+                        self.root.after(0, lambda: self._append_line("[Stopped by user]", "system"))
+                        break
                     self.root.after(0, lambda t=token: self._append_ai_token(t))
                 self.root.after(0, self._finish_ai_line)
             finally:
@@ -201,5 +314,6 @@ class DesktopGUI:
 
     def run(self) -> None:
         self._append_line("Offline Chatbot GUI started. Use /help for commands.", "system")
+        self.reload_session_list()
         self.refresh_status()
         self.root.mainloop()
