@@ -1,3 +1,4 @@
+import json
 import threading
 import tkinter as tk
 from pathlib import Path
@@ -20,6 +21,7 @@ class DesktopGUI:
         self.stop_requested = False
         self.sessions_dir = Path("memory/sessions")
         self.sessions_dir.mkdir(parents=True, exist_ok=True)
+        self.settings_file = Path("memory/gui_settings.json")
 
         style = ttk.Style()
         try:
@@ -43,6 +45,7 @@ class DesktopGUI:
         ttk.Button(top, text="Save", style="Top.TButton", command=self.save_history).pack(side="left", padx=6, pady=8)
         ttk.Button(top, text="Load", style="Top.TButton", command=self.load_history).pack(side="left", padx=6, pady=8)
         ttk.Button(top, text="Clear Cache", style="Top.TButton", command=self.clear_cache).pack(side="left", padx=6, pady=8)
+        ttk.Button(top, text="Settings", style="Top.TButton", command=self.open_settings).pack(side="left", padx=6, pady=8)
 
         ttk.Button(top, text="Stop", style="Top.TButton", command=self.stop_generation).pack(side="left", padx=6, pady=8)
 
@@ -205,6 +208,126 @@ class DesktopGUI:
         self.service.clear_cache()
         self.status_var.set("Cache cleared")
 
+    def _load_gui_settings(self) -> dict:
+        if not self.settings_file.exists():
+            return {}
+        try:
+            data = json.loads(self.settings_file.read_text(encoding="utf-8"))
+            return data if isinstance(data, dict) else {}
+        except Exception:
+            return {}
+
+    def _save_gui_settings(self, data: dict) -> None:
+        self.settings_file.parent.mkdir(parents=True, exist_ok=True)
+        self.settings_file.write_text(json.dumps(data, indent=2), encoding="utf-8")
+
+    def open_settings(self) -> None:
+        cfg = self._load_gui_settings()
+
+        win = tk.Toplevel(self.root)
+        win.title("Settings")
+        win.geometry("540x460")
+        win.configure(bg="#111827")
+        win.grab_set()
+
+        def add_row(parent, label: str, row: int):
+            tk.Label(parent, text=label, bg="#111827", fg="#d1d5db", font=("Segoe UI", 10)).grid(
+                row=row, column=0, sticky="w", padx=14, pady=8
+            )
+
+        frm = tk.Frame(win, bg="#111827")
+        frm.pack(fill="both", expand=True, padx=8, pady=8)
+
+        add_row(frm, "Ollama Base URL", 0)
+        base_url_var = tk.StringVar(value=str(cfg.get("ollama_base_url", self.service.llm.base_url)))
+        tk.Entry(frm, textvariable=base_url_var, width=40).grid(row=0, column=1, sticky="ew", padx=8)
+
+        add_row(frm, "Model", 1)
+        model_var = tk.StringVar(value=str(cfg.get("model", self.service.llm.model)))
+        model_entry = ttk.Combobox(frm, textvariable=model_var, width=38)
+        model_entry.grid(row=1, column=1, sticky="ew", padx=8)
+        try:
+            model_entry["values"] = self.service.llm.list_models()
+        except Exception:
+            pass
+
+        add_row(frm, "Temperature (0.0 - 2.0)", 2)
+        temp_var = tk.StringVar(value=str(cfg.get("temperature", self.service.llm.temperature)))
+        tk.Entry(frm, textvariable=temp_var, width=40).grid(row=2, column=1, sticky="ew", padx=8)
+
+        add_row(frm, "Context Window (2 - 50)", 3)
+        ctx_var = tk.StringVar(value=str(cfg.get("context", self.service.conversation.max_context_messages)))
+        tk.Entry(frm, textvariable=ctx_var, width=40).grid(row=3, column=1, sticky="ew", padx=8)
+
+        add_row(frm, "Response Style", 4)
+        style_var = tk.StringVar(value=str(cfg.get("style", self.service.conversation.prompts.response_style)))
+        ttk.Combobox(frm, textvariable=style_var, values=["concise", "balanced", "detailed"], width=38, state="readonly").grid(
+            row=4, column=1, sticky="ew", padx=8
+        )
+
+        add_row(frm, "API Key (optional)", 5)
+        api_var = tk.StringVar(value=str(cfg.get("api_key", "")))
+        tk.Entry(frm, textvariable=api_var, width=40, show="*").grid(row=5, column=1, sticky="ew", padx=8)
+
+        add_row(frm, "System Prompt", 6)
+        prompt_box = tk.Text(frm, height=8, width=40)
+        prompt_box.grid(row=6, column=1, sticky="nsew", padx=8)
+        prompt_box.insert("1.0", str(cfg.get("system_prompt", self.service.conversation.prompts.system_prompt)))
+
+        frm.grid_columnconfigure(1, weight=1)
+        frm.grid_rowconfigure(6, weight=1)
+
+        button_bar = tk.Frame(win, bg="#111827")
+        button_bar.pack(fill="x", padx=12, pady=10)
+
+        def save_apply() -> None:
+            try:
+                new_temp = float(temp_var.get().strip())
+                if new_temp < 0.0 or new_temp > 2.0:
+                    raise ValueError("Temperature out of range")
+
+                new_ctx = int(ctx_var.get().strip())
+                if new_ctx < 2 or new_ctx > 50:
+                    raise ValueError("Context out of range")
+
+                new_style = style_var.get().strip().lower()
+                if new_style not in {"concise", "balanced", "detailed"}:
+                    raise ValueError("Invalid style")
+
+                new_model = model_var.get().strip()
+                if new_model and self.service.llm.model_exists(new_model):
+                    self.service.llm.set_model(new_model)
+                elif new_model:
+                    messagebox.showwarning("Settings", f"Model not found locally: {new_model}")
+
+                self.service.llm.base_url = base_url_var.get().strip()
+                self.service.llm.temperature = new_temp
+                self.service.conversation.set_max_context_messages(new_ctx)
+                self.service.conversation.prompts.set_style(new_style)
+                self.service.conversation.prompts.system_prompt = prompt_box.get("1.0", "end").strip()
+                self.service.clear_cache()
+
+                save_data = {
+                    "ollama_base_url": self.service.llm.base_url,
+                    "model": self.service.llm.model,
+                    "temperature": self.service.llm.temperature,
+                    "context": self.service.conversation.max_context_messages,
+                    "style": self.service.conversation.prompts.response_style,
+                    "api_key": api_var.get().strip(),
+                    "system_prompt": self.service.conversation.prompts.system_prompt,
+                }
+                self._save_gui_settings(save_data)
+
+                self.runtime_var.set(self.service.runtime_summary())
+                self.status_var.set("Settings saved and applied")
+                self.reload_models()
+                win.destroy()
+            except Exception as exc:
+                messagebox.showerror("Settings Error", str(exc))
+
+        ttk.Button(button_bar, text="Save & Apply", command=save_apply).pack(side="right")
+        ttk.Button(button_bar, text="Cancel", command=win.destroy).pack(side="right", padx=(0, 8))
+
     def stop_generation(self) -> None:
         if self.is_busy:
             self.stop_requested = True
@@ -312,7 +435,36 @@ class DesktopGUI:
 
         threading.Thread(target=worker, daemon=True).start()
 
+    def _apply_saved_settings(self) -> None:
+        cfg = self._load_gui_settings()
+        if not cfg:
+            return
+        try:
+            base = str(cfg.get("ollama_base_url", "")).strip()
+            if base:
+                self.service.llm.base_url = base
+
+            model = str(cfg.get("model", "")).strip()
+            if model and self.service.llm.model_exists(model):
+                self.service.llm.set_model(model)
+
+            temp = float(cfg.get("temperature", self.service.llm.temperature))
+            self.service.llm.temperature = max(0.0, min(2.0, temp))
+
+            ctx = int(cfg.get("context", self.service.conversation.max_context_messages))
+            self.service.conversation.set_max_context_messages(ctx)
+
+            style = str(cfg.get("style", self.service.conversation.prompts.response_style))
+            self.service.conversation.prompts.set_style(style)
+
+            prompt = str(cfg.get("system_prompt", "")).strip()
+            if prompt:
+                self.service.conversation.prompts.system_prompt = prompt
+        except Exception:
+            pass
+
     def run(self) -> None:
+        self._apply_saved_settings()
         self._append_line("Offline Chatbot GUI started. Use /help for commands.", "system")
         self.reload_session_list()
         self.refresh_status()

@@ -94,8 +94,9 @@ Startup now auto-prefers faster local models when available (`phi3`/`phi`/`mistr
 - Offline long-term fact memory (SQLite)
 - Context truncation (`max_context_messages`)
 - Basic response caching
-- Professional GUI with toolbar buttons (New Chat, Refresh, History, Save, Load, Models, Clear Cache)
+- Professional GUI with toolbar buttons (New Chat, Refresh, History, Save, Load, Models, Clear Cache, Settings, Stop)
 - Real-time streaming display in GUI (token-by-token rendering)
+- Settings dialog for runtime configuration (model, URL, temperature, context, style, API key placeholder, system prompt)
 - Threaded generation worker for responsive UI
 - Logging for user/assistant/errors (`memory/chatbot.log`)
 - Offline safety: Ollama URL restricted to localhost/127.0.0.1
